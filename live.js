@@ -254,6 +254,7 @@ function resetFilt(){for(const k in filt)delete filt[k]}
 /* ---------- Dopasowanie szkieletu do ciała ---------- */
 const IDX={ls:11,rs:12,le:13,re:14,lw:15,rw:16,lh:23,rh:24};
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const ZK=.5, YAW=.7, SH_TORSO=.71;
 const qInv=new THREE.Quaternion(), tmpQ=new THREE.Quaternion(), DOWN=V(0,-1,0);
 function fitBox(iw,ih,contain){const W=innerWidth,H=innerHeight,s=contain?Math.min(W/iw,H/ih):Math.max(W/iw,H/ih);return {s,dx:(W-iw*s)/2,dy:(H-ih*s)/2}}
 
@@ -266,14 +267,20 @@ function pose(res, iw, ih, contain, t){
   const ws=Math.hypot(w[11].x-w[12].x, w[11].y-w[12].y)||.3, ps=Math.hypot((p[11].x-p[12].x)*iw*f.s,(p[11].y-p[12].y)*ih*f.s);
   const ppm=ps/ws;
   const J={};
-  for(const k in IDX){const i=IDX[k];J[k]=V(F(k+'x',sx(p[i].x),t),F(k+'y',sy(p[i].y),t),F(k+'z',-w[i].z*ppm,t));J[k].v=p[i].visibility??1}
+  for(const k in IDX){const i=IDX[k];J[k]=V(F(k+'x',sx(p[i].x),t),F(k+'y',sy(p[i].y),t),F(k+'z',-w[i].z*ppm*ZK,t));J[k].v=p[i].visibility??1}
   // strona ekranu: prawa (+x) i lewa
   const R = mir? {sh:J.rs,el:J.re,wr:J.rw,hp:J.rh} : {sh:J.ls,el:J.le,wr:J.lw,hp:J.lh};
   const L = mir? {sh:J.ls,el:J.le,wr:J.lw,hp:J.lh} : {sh:J.rs,el:J.re,wr:J.rw,hp:J.rh};
   const S=R.sh.clone().add(L.sh).multiplyScalar(.5);
-  const xA=R.sh.clone().sub(L.sh); const width=xA.length(); xA.normalize();
+  const xA=R.sh.clone().sub(L.sh); const w3=xA.length(); xA.normalize();
+  // głębia z kamery bywa przesadzona: obrót tułowia ograniczony do ±YAW
+  const h2=Math.hypot(xA.x,xA.y)||1e-6, yaw=Math.atan2(xA.z,h2), yc=Math.max(-YAW,Math.min(YAW,yaw));
+  if(yc!==yaw){ xA.set(xA.x/h2*Math.cos(yc), xA.y/h2*Math.cos(yc), Math.sin(yc)); }
   let yA;
   const hipsOk=R.hp.v>.4&&L.hp.v>.4;
+  const H=R.hp.clone().add(L.hp).multiplyScalar(.5), torso=Math.hypot(S.x-H.x,S.y-H.y), w2=Math.hypot(R.sh.x-L.sh.x,R.sh.y-L.sh.y);
+  // skala z długości tułowia, bo szerokość barków maleje przy obrocie
+  const width = hipsOk ? Math.max(torso*SH_TORSO, w2) : w3;
   if(hipsOk){ yA=S.clone().sub(R.hp.clone().add(L.hp).multiplyScalar(.5)); yA.z=0; yA.normalize(); }
   else yA=V(-xA.y,xA.x,0).normalize();
   yA.sub(xA.clone().multiplyScalar(yA.dot(xA))).normalize();
