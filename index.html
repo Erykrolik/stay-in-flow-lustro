@@ -10,9 +10,9 @@
 <meta name="claude:search" content="Prototyp lustra AR z kurtką bomber w 3D: śledzi ciało na obrazie z kamery lub zdjęciu i nakłada trójwymiarową bomberkę ze szkieletem, która obraca się z tułowiem i porusza rękawami. Karuzela modeli na dole jak w filtrach z rolek, przycisk zdjęcia. Ciemny interfejs aparatu po polsku.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--ink:#f5f5f2;--mute:#9a9a94;--line:#262626;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+:root{color-scheme:dark;--ink:#f5f5f2;--mute:#8a8a84;--line:#262626;--black:#0b0b0b;--graph:#202020;--mono:'JetBrains Mono',ui-monospace,monospace;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;margin:0;background:#000;color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -22,23 +22,32 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #vid.mirror{transform:scaleX(-1)}
 #gl{position:absolute;inset:0;width:100%;height:100%}
 .top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(12px + var(--st)) 14px 18px;background:linear-gradient(#000b,#0000);z-index:3}
-.brand{flex:1;font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:17px}
-.brand small{display:block;font:500 13px Inter,sans-serif;color:#cfcfca}
+.brand{flex:1;display:flex;flex-direction:column;gap:3px}
+.brand img{height:26px;width:auto;align-self:flex-start}
+.wm{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;font-size:15px;letter-spacing:.06em;text-transform:uppercase;line-height:1}
+.lab{font:500 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#bdbdb7}
 .ic{width:44px;height:44px;border:0;border-radius:50%;background:rgba(18,18,18,.66);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center}
 .ic svg{width:22px;height:22px}
 .ic[aria-pressed=true]{background:var(--ink);color:#000}
 .bottom{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:0 0 calc(14px + var(--sb));background:linear-gradient(#0000,#000c 40%)}
-.rail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:26px calc(50% - 34px) 12px;scrollbar-width:none}
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:26px calc(50% - 38px) 14px;scrollbar-width:none}
 .rail::-webkit-scrollbar{display:none}
-.it{flex:0 0 auto;scroll-snap-align:center;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:#151515 center/cover;padding:0;transition:transform .15s,border-color .15s}
-.it[aria-pressed=true]{border-color:var(--ink);transform:scale(1.14)}
-.name{text-align:center;font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:18px;min-height:26px}
+.it{flex:0 0 auto;scroll-snap-align:center;width:76px;height:76px;border-radius:20px;border:1px solid rgba(245,245,242,.16);background:radial-gradient(circle at 50% 40%,#3a3a38,#161616 72%);padding:6px;display:grid;place-items:center;transition:transform .15s,border-color .15s,box-shadow .15s;position:relative;overflow:hidden}
+.it::before{content:"";position:absolute;inset:auto 0 0 0;height:4px;background:var(--c)}
+.it img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 6px #0008)}
+.it[aria-pressed=true]{border-color:var(--ink);transform:scale(1.12);box-shadow:0 0 0 2px var(--ink)}
+.name{text-align:center;font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;font-size:17px;letter-spacing:.04em;text-transform:uppercase;min-height:24px}
+.meta{text-align:center;font:500 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);min-height:16px;margin-top:2px}
 .row{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:8px}
 .shot{width:72px;height:72px;border-radius:50%;border:4px solid var(--ink);background:transparent;padding:5px}
 .shot i{display:block;width:100%;height:100%;border-radius:50%;background:var(--ink);transition:transform .1s}
 .shot.rec i{background:#ed1f24;border-radius:30%;transform:scale(.6)}
-#gate{position:fixed;inset:0;z-index:5;background:#0b0b0b;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(24px + var(--st)) 24px calc(28px + var(--sb))}
-#gate h1{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:clamp(40px,9vw,64px);line-height:1.02;margin:0 0 14px}
+#gate{position:fixed;inset:0;z-index:5;background:var(--black);display:flex;flex-direction:column;justify-content:space-between;padding:calc(22px + var(--st)) 24px calc(28px + var(--sb))}
+#gate .gtop{display:flex;justify-content:space-between;align-items:center}
+#gate .gbody{max-width:34em}
+#gate .num{font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin:0 0 18px;display:flex;gap:10px;align-items:center}
+#gate .num::after{content:"";flex:0 0 48px;height:1px;background:#3a3a38}
+#gate h1{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;text-transform:uppercase;letter-spacing:.01em;font-size:clamp(36px,8.4vw,60px);line-height:1.0;margin:0 0 16px}
 #gate p{color:#c9c9c4;max-width:30em;margin:0 0 24px}
 .btn{min-height:52px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:#151515;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:10px}
 .btn.pri{background:var(--ink);color:#0b0b0b;border-color:var(--ink)}
@@ -55,7 +64,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   <video id="vid" playsinline muted autoplay></video>
   <canvas id="gl"></canvas>
   <div class="top">
-    <div class="brand">Stay in Flow<small>Lustro</small></div>
+    <div class="brand"><img class="logo" src="brand/logo.png" alt="Stay in Flow" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true"><span class="wm">Stay in Flow</span><span class="lab">Lustro · przymierzalnia</span></div>
     <button class="ic" id="flip" aria-label="Zmień kamerę"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
     <button class="ic" id="skel" aria-label="Pokaż szkielet" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></button>
   </div>
@@ -65,13 +74,18 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   <div class="bottom">
     <div class="rail" id="rail" aria-label="Bomberki"></div>
     <div class="name" id="name"></div>
+    <div class="meta" id="meta"></div>
     <div class="row"><button class="shot" id="shot" aria-label="Zdjęcie, przytrzymaj, by nagrać wideo"><i></i></button></div>
   </div>
 </div>
 <div id="gate">
-  <h1>Przymierz bomberkę na żywo</h1>
-  <p>Stań przed kamerą tak, by widać było ramiona i biodra. Kurtka obraca się razem z Tobą i porusza rękawami. Obraz zostaje na urządzeniu.</p>
+  <div class="gtop"><div class="brand"><img class="logo" src="brand/logo.png" alt="Stay in Flow" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true"><span class="wm">Stay in Flow</span><span class="lab">Lustro · przymierzalnia</span></div></div>
+  <div class="gbody">
+  <p class="num">Przymiarka na żywo</p>
+  <h1>Bomberka na Tobie, w ruchu</h1>
+  <p>Postaw telefon na wysokości klatki piersiowej i odsuń się, aż kamera zobaczy Cię od bioder w górę. Kurtka obraca się z Tobą i porusza rękawami. Obraz zostaje na urządzeniu.</p>
   <div class="cta"><button class="btn pri" id="goFront">Kamera przednia</button><button class="btn" id="goBack">Kamera tylna</button><label class="btn" for="photo">Na zdjęciu</label></div>
+  </div>
 </div>
 <input type="file" id="photo" accept="image/*" hidden>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}</script>

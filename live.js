@@ -10,15 +10,18 @@ const vid = $('vid'), gl = $('gl');
    tex: obraz przodu kurtki (PNG). pts: punkty na obrazie (barki, mankiety, dół), jak w przymierzalni.
    glb: docelowo model 3D z Bomberka_3D (szkielet: Chest, UpperArm.L/R, ForeArm.L/R). */
 const JACKETS = [
-  {id:'alchemy3d', name:'ALCHEMY 3D', glb:'models/alchemy.glb', base:'#1c2641', rib:'#0e080b', fit:1.08,
+  {id:'alchemy3d', name:'ALCHEMY 3D', note:'Model 3D z pracowni', glb:'models/alchemy.glb', base:'#1c2641', rib:'#0e080b', fit:1.0,
    rig:{shoulderY:1.40, halfWidth:0.20, cuffX:0.62, cuffY:0.80}},
-  {id:'p1812', name:'Projekt 18.12', tex:'models/projekt-1812.png', base:'#3a1626', rib:'#2a0f1b',
+  {id:'p1812', name:'Projekt 18.12', note:'Grafika z projektu, płasko', tex:'models/projekt-1812.png', base:'#3a1626', rib:'#2a0f1b',
    pts:{shA:[152,143],shB:[582,143],cuA:[104,743],cuB:[612,743],hem:[366,711]}},
-  {id:'b001', name:'Bomber 001', base:'#4d5d72', rib:'#252c37'},
-  {id:'alchemy', name:'ALCHEMY', base:'#1c2641', sleeve:'#5b1f2c', rib:'#121829'},
-  {id:'panthera', name:'BLACK PANTHERA', base:'#161616', rib:'#0a0a0a'},
-  {id:'flow', name:'DUAL FLOWLINE', base:'#e8e6df', rib:'#1e1e1e'},
+  {id:'b001', draft:true, name:'Bomber 001', note:'Kolor roboczy', base:'#4d5d72', rib:'#252c37'},
+  {id:'alchemy', draft:true, name:'ALCHEMY', note:'Kolor roboczy', base:'#1c2641', sleeve:'#5b1f2c', rib:'#121829'},
+  {id:'panthera', draft:true, name:'BLACK PANTHERA', note:'Kolor roboczy', base:'#161616', rib:'#0a0a0a'},
+  {id:'flow', draft:true, name:'DUAL FLOWLINE', note:'Kolor roboczy', base:'#e8e6df', rib:'#1e1e1e'},
 ];
+
+// kolory robocze (bez modelu) widać tylko z ?robocze w adresie
+if(!new URLSearchParams(location.search).has('robocze')) for(let i=JACKETS.length-1;i>=0;i--) if(JACKETS[i].draft) JACKETS.splice(i,1);
 
 /* ---------- Renderer ---------- */
 const renderer = new THREE.WebGLRenderer({canvas:gl, alpha:true, antialias:true, preserveDrawingBuffer:true});
@@ -30,6 +33,22 @@ const cam = new THREE.OrthographicCamera(0,1,0,-1,-5000,5000); cam.position.z = 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2a30, 1.6));
 const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(-0.4, 0.8, 1); scene.add(key);
 const rim = new THREE.DirectionalLight(0xffffff, .5); rim.position.set(0.6, 0.2, -1); scene.add(rim);
+const hemi = scene.children.find(o=>o.isHemisphereLight);
+/* Zasłony: piszą tylko głębię, więc kurtka znika tam, gdzie powinna być za szyją i twarzą */
+const occMat = new THREE.MeshBasicMaterial({colorWrite:false});
+const occ = {neck:new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,24), occMat), head:new THREE.Mesh(new THREE.SphereGeometry(1,24,16), occMat)};
+for(const m of Object.values(occ)){ m.renderOrder=-1; m.visible=false; scene.add(m); }
+/* Światło z otoczenia: średnia jasność i barwa obrazu z kamery */
+const lc=document.createElement('canvas'); lc.width=lc.height=8; const lx=lc.getContext('2d',{willReadFrequently:true});
+let lightN=0;
+function senseLight(src){
+  if((lightN++)%12) return;
+  try{ lx.drawImage(src,0,0,8,8); const d=lx.getImageData(0,0,8,8).data; let r=0,g=0,b=0; for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}
+    const n=d.length/4; r/=n*255; g/=n*255; b/=n*255; const Y=.2126*r+.7152*g+.0722*b, f=Math.min(1.35,Math.max(.55,.6+Y*1.4));
+    const tint=new THREE.Color(r,g,b).multiplyScalar(1/Math.max(.05,Math.max(r,g,b))).lerp(new THREE.Color(1,1,1),.6);
+    hemi.color.copy(tint); key.color.copy(tint); hemi.intensity=1.6*f; key.intensity=1.6*f;
+  }catch{}
+}
 
 /* ---------- Kurtka proceduralna ze szkieletem ----------
    Jednostka = szerokość barków. Początek układu = środek linii barków. */
@@ -210,7 +229,8 @@ async function getJacket(i){
 }
 async function select(i, scroll){
   st.i=(i+JACKETS.length)%JACKETS.length;
-  $('name').textContent=JACKETS[st.i].name;
+  const J0=JACKETS[st.i]; $('name').textContent=J0.name;
+  $('meta').textContent=`${String(st.i+1).padStart(2,'0')} / ${String(JACKETS.length).padStart(2,'0')} · ${J0.note||''}`;
   [...$('rail').children].forEach((b,k)=>b.setAttribute('aria-pressed',k===st.i));
   if(scroll) $('rail').children[st.i].scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
   const o=await getJacket(st.i);
@@ -218,8 +238,8 @@ async function select(i, scroll){
   photoDraw?.();
 }
 function rail(){
-  $('rail').innerHTML=JACKETS.map((j,k)=>`<button class="it" data-k="${k}" aria-label="${j.name}" style="background:${j.base}"></button>`).join('');
-  JACKETS.forEach(async (j,k)=>{ if(!j.tex) return; try{const r=await fetch(j.tex); const u=URL.createObjectURL(await r.blob()); $('rail').children[k].style.backgroundImage=`url(${u})`;}catch{} });
+  // miniaturki: thumbs/<id>.png (renderowane z tych samych modeli); bez pliku zostaje kolor
+  $('rail').innerHTML=JACKETS.map((j,k)=>`<button class="it" data-k="${k}" aria-label="${j.name}" style="--c:${j.base}"><img src="thumbs/${j.id}.png" alt="" onerror="this.remove()"></button>`).join('');
 }
 // przewijanie karuzeli = zmiana modelu, jak w filtrach
 let railT=0;
@@ -252,10 +272,11 @@ const filt={}; const F=(k,v,t)=>(filt[k]||(filt[k]=new OneEuro())).f(v,t);
 function resetFilt(){for(const k in filt)delete filt[k]}
 
 /* ---------- Dopasowanie szkieletu do ciała ---------- */
-const IDX={ls:11,rs:12,le:13,re:14,lw:15,rw:16,lh:23,rh:24};
+const IDX={no:0,lea:7,rea:8,ls:11,rs:12,le:13,re:14,lw:15,rw:16,lh:23,rh:24};
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
-const ZK=.5, YAW=.7, SH_TORSO=.71;
-const qInv=new THREE.Quaternion(), tmpQ=new THREE.Quaternion(), DOWN=V(0,-1,0);
+const ZK=.5, YAW=.7, SH_TORSO=.71, HEM=1.57;
+let awayN=0;
+const m3=new THREE.Matrix3(), qInv=new THREE.Quaternion(), tmpQ=new THREE.Quaternion(), DOWN=V(0,-1,0);
 function fitBox(iw,ih,contain){const W=innerWidth,H=innerHeight,s=contain?Math.min(W/iw,H/ih):Math.max(W/iw,H/ih);return {s,dx:(W-iw*s)/2,dy:(H-ih*s)/2}}
 
 function pose(res, iw, ih, contain, t){
@@ -269,8 +290,11 @@ function pose(res, iw, ih, contain, t){
   const J={};
   for(const k in IDX){const i=IDX[k];J[k]=V(F(k+'x',sx(p[i].x),t),F(k+'y',sy(p[i].y),t),F(k+'z',-w[i].z*ppm*ZK,t));J[k].v=p[i].visibility??1}
   // strona ekranu: prawa (+x) i lewa
-  const R = mir? {sh:J.rs,el:J.re,wr:J.rw,hp:J.rh} : {sh:J.ls,el:J.le,wr:J.lw,hp:J.lh};
-  const L = mir? {sh:J.ls,el:J.le,wr:J.lw,hp:J.lh} : {sh:J.rs,el:J.re,wr:J.rw,hp:J.rh};
+  // przód, gdy widać twarz: lewa/prawa strona z położenia na ekranie, nie z etykiet (te potrafią się zamienić)
+  const A={sh:J.rs,el:J.re,wr:J.rw,hp:J.rh}, B={sh:J.ls,el:J.le,wr:J.lw,hp:J.lh};
+  awayN = (J.no.v<.3) ? awayN+1 : 0; const away=awayN>8;
+  let R = mir? A : B, L = mir? B : A;
+  if(!away && R.sh.x<L.sh.x){ const t2=R; R=L; L=t2; }
   const S=R.sh.clone().add(L.sh).multiplyScalar(.5);
   const xA=R.sh.clone().sub(L.sh); const w3=xA.length(); xA.normalize();
   // głębia z kamery bywa przesadzona: obrót tułowia ograniczony do ±YAW
@@ -288,13 +312,15 @@ function pose(res, iw, ih, contain, t){
   const m=new THREE.Matrix4().makeBasis(xA,yA,zA);
   const o=current, b=o.userData.bones;
   o.position.copy(S); o.quaternion.setFromRotationMatrix(m);
-  const k=o.userData.fit||1.12; o.scale.setScalar(width*k);
+  const k=o.userData.fit||1.12, s0=width*k;
+  // długość: dół kurtki tuż pod linią bioder (kamera nisko lub wysoko zmienia proporcje)
+  const sY = hipsOk ? Math.min(1.15,Math.max(.82,(torso+.1*width)/(HEM*s0))) : 1;
+  o.scale.set(s0, s0*sY, s0);
   o.updateMatrixWorld(true);
   const aim=(bone,from,to)=>{
     if(!bone) return;
     const dir=to.clone().sub(from); if(dir.lengthSq()<1) return; dir.normalize();
-    bone.parent.getWorldQuaternion(qInv); qInv.invert();
-    dir.applyQuaternion(qInv);
+    m3.setFromMatrix4(bone.parent.matrixWorld).invert(); dir.applyMatrix3(m3).normalize();
     tmpQ.setFromUnitVectors(DOWN,dir); bone.quaternion.slerp(tmpQ,.85); bone.updateMatrixWorld(true);
   };
   for(const [side,src] of [[b.R,R],[b.L,L]]){
@@ -304,6 +330,15 @@ function pose(res, iw, ih, contain, t){
     if(side.fo&&side.hand){ side.fo.position.y=-U0*cl(el.distanceTo(src.sh)/(sc*U0)); side.hand.position.y=-F0*cl(wr.distanceTo(el)/(sc*F0)); }
     aim(side.up,src.sh,el); aim(side.fo,el,wr);
   }
+  // głowa i szyja przed tylną częścią kołnierza (niewidoczne, tylko zasłaniają)
+  const s1=o.scale.x, nk0=S.clone().addScaledVector(yA,.04*s1).addScaledVector(zA,-.02*s1);
+  const head=J.no.v>.3 ? V((J.lea.x+J.rea.x)/2*.5+J.no.x*.5,(J.lea.y+J.rea.y)/2*.5+J.no.y*.5,(J.lea.z+J.rea.z)/2) : S.clone().addScaledVector(yA,.75*s1);
+  const nk1=head.clone(); nk1.z=nk0.z+(head.z-S.z)*.5;
+  occ.neck.position.copy(nk0).add(nk1).multiplyScalar(.5);
+  occ.neck.quaternion.setFromUnitVectors(V(0,1,0),nk1.clone().sub(nk0).normalize());
+  occ.neck.scale.set(.17*s1, Math.max(1,nk1.distanceTo(nk0)), .17*s1);
+  occ.head.position.copy(head); occ.head.scale.setScalar(.31*s1);
+  occ.neck.visible=occ.head.visible=true;
   o.visible=true;
   if(st.dbg) drawDbg(J);
   return true;
@@ -324,7 +359,7 @@ function loop(){
   raf=requestAnimationFrame(loop);
   if(vid.readyState<2) return;
   let t=performance.now(); if(t<=lastT) t=lastT+1; lastT=t;
-  const res=lm.detectForVideo(vid,t);
+  const res=lm.detectForVideo(vid,t); senseLight(vid);
   if(dbgLines) dbgLines.visible=false;
   const ok=current && pose(res,vid.videoWidth,vid.videoHeight,false,t);
   if(!ok){ if(current) current.visible=false; if(++lost>20){ resetFilt(); hint('Cofnij się, by kamera widziała ramiona i biodra'); } }
@@ -359,7 +394,7 @@ async function photo(file){
   removePic(); pic=document.createElement('canvas'); pic.width=bmp.width; pic.height=bmp.height; pic.getContext('2d').drawImage(bmp,0,0);
   Object.assign(pic.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'contain',background:'#000'}); $('stage').insertBefore(pic,gl);
   msg('Przygotowuję śledzenie ciała'); await tracker(); await runMode('IMAGE'); msg('');
-  const res=lm.detect(bmp); resetFilt();
+  const res=lm.detect(bmp); resetFilt(); lightN=0; senseLight(bmp);
   const draw=()=>{ if(st.mode!=='photo')return; if(dbgLines)dbgLines.visible=false; resetFilt(); const ok=current&&pose(res,bmp.width,bmp.height,true,performance.now()); if(!ok){current&&(current.visible=false);hint('Nie widzę sylwetki na zdjęciu')} else hint(''); renderer.render(scene,cam); };
   photoDraw=draw; draw();
 }
@@ -378,6 +413,20 @@ async function snap(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='stay-in-flow.jpg'; a.click();
 }
 
+/* ---------- Miniaturki (tryb ?thumbs, do przygotowania plików) ---------- */
+async function makeThumbs(){
+  const W=320; renderer.setPixelRatio(1); renderer.setSize(W,W,false); cam.left=0;cam.right=W;cam.top=0;cam.bottom=-W;cam.updateProjectionMatrix();
+  hemi.intensity=1.9; key.intensity=1.9;
+  const out={};
+  for(let k=0;k<JACKETS.length;k++){
+    const o=await getJacket(k); scene.add(o); o.visible=true;
+    const sc=W*.28; o.scale.setScalar(sc); o.quaternion.identity(); o.position.set(W/2,-(W-2.07*sc)/2-.43*sc,0);
+    o.rotation.y=-.18; o.updateMatrixWorld(true);
+    renderer.setClearColor(0,0); renderer.render(scene,cam); out[JACKETS[k].id]=gl.toDataURL('image/png'); scene.remove(o);
+  }
+  window.__thumbs=out;
+}
+
 /* ---------- Przyciski ---------- */
 $('goFront').onclick=()=>start('user');
 $('goBack').onclick=()=>start('environment');
@@ -388,6 +437,7 @@ $('shot').onclick=snap;
 addEventListener('keydown',e=>{if(e.key==='ArrowRight')select(st.i+1,true);else if(e.key==='ArrowLeft')select(st.i-1,true);else if(e.key===' '){e.preventDefault();snap()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&st.mode==='live'){stop();$('gate').hidden=false}});
 
+if(new URLSearchParams(location.search).has('thumbs')){ await makeThumbs(); throw 'thumbs'; }
 rail(); await select(0);
 
 tracker().catch(()=>{});
